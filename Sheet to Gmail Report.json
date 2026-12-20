@@ -1,0 +1,245 @@
+{
+  "name": "Sheet to Gmail Report",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e11d740f-ac88-420e-8042-ff7cc4b77ac6",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Q69uwITLNXK7dPoCRkNOuVgL1XxA20upPs32tVInjYY",
+          "mode": "list",
+          "cachedResultName": "student-course-tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Q69uwITLNXK7dPoCRkNOuVgL1XxA20upPs32tVInjYY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Q69uwITLNXK7dPoCRkNOuVgL1XxA20upPs32tVInjYY/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "4a1a6ef6-f83e-4bcc-b65b-34863f3771fe",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "rff9q9BFynwVdjMK",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collect rows from the sheet; ignore empty rows\nconst rows = $input.all()\n  .map(item => item.json)\n  .filter(r => r.Name && String(r.Name).trim() !== '');\n\n// Empty sheet: flag it so the workflow does NOT send a blank email\nif (rows.length === 0) {\n  return [{ json: { hasData: false, subject: '', body: '', dataText: '' } }];\n}\n\nconst count = status => rows.filter(r => r.Status === status).length;\nconst today = new Date().toISOString().slice(0, 10);\n\n// HTML table rows for the email\nconst tableRows = rows.map(r => `\n  <tr>\n    <td>${r.Name}</td>\n    <td>${r.Course}</td>\n    <td>${r.Status}</td>\n    <td>${r['Enrollment Date']}</td>\n    <td>${r.Score}</td>\n  </tr>`).join('');\n\nconst body = `\n<p>Hi,</p>\n<p>Here is the latest data from the sheet:</p>\n<ul>\n  <li><b>Total students:</b> ${rows.length}</li>\n  <li><b>Completed:</b> ${count('Completed')}</li>\n  <li><b>In Progress:</b> ${count('In Progress')}</li>\n  <li><b>Not Started:</b> ${count('Not Started')}</li>\n</ul>\n<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px\">\n  <tr style=\"background:#1F4E78;color:#ffffff\">\n    <th>Name</th><th>Course</th><th>Status</th><th>Enrollment Date</th><th>Score</th>\n  </tr>\n  ${tableRows}\n</table>\n<p>Regards,<br>Your Automation Bot</p>`;\n\n// Plain-text version of the rows, used as the prompt input for the LLM\nconst dataText = rows\n  .map(r => `${r.Name} | ${r.Course} | ${r.Status} | Enrolled ${r['Enrollment Date']} | Score ${r.Score}`)\n  .join('\\n');\n\nreturn [{\n  json: {\n    hasData: true,\n    subject: `Data Summary from Google Sheet - ${rows.length} students (${today})`,\n    body,\n    dataText\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "10786e1a-ba0a-45c8-8ed1-033b97c64a46",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "vishnuprasath7899@gmail.com",
+        "subject": "={{ $('Code in JavaScript').item.json.subject }}",
+        "message": "=<p><b>Summary:</b> {{ $json.text }}</p>{{ $('Code in JavaScript').item.json.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        -16
+      ],
+      "id": "05124878-0ab5-4bfa-a839-4fb8e0cf141b",
+      "name": "Send Report Email",
+      "webhookId": "aa3146cc-d863-4a7a-9a76-e44cb68e71e5",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DICiRY6XepGRZjLH",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a data analyst writing for a course administrator.\nBelow is student course progress data from a Google Sheet, one student per line in the format: Name | Course | Status | Enrollment Date | Score.\n\nWrite a short summary in 3 to 4 sentences of plain English. Include:\n- the total number of students\n- how many are Completed, In Progress and Not Started\n- the average score\n- one notable observation, such as the top performer or who hasn't started\n\nRules:\n- Use only the data given. Do not invent facts or numbers.\n- No greeting, no sign-off, no markdown or bullet points.\n- Output one plain paragraph only.\n\nData:\n{{ $json.dataText }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        896,
+        0
+      ],
+      "id": "f497a61b-2184-4297-98f4-eae5cd566910",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        832,
+        208
+      ],
+      "id": "b9738ad4-8c78-4890-9757-abbaee5f6259",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "XtZZBTWTdLNgwDxL",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "6132c083-646c-45b8-96d7-c7ef0e0155f4",
+              "leftValue": "={{ $json.hasData }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "id": "e0651ed1-2a95-43bc-af0d-cd6883a33e89",
+      "name": "If"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send Report Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "48e6d479-486e-414c-b6a4-1a800c579e76",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ae58f0ebf7f1037455fd728b1cd058facfa0e9f11c8b7d6fb9c1e3a18f305afa"
+  },
+  "nodeGroups": [],
+  "id": "OYUrf1PCu2meNMqA",
+  "tags": []
+}
