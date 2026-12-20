@@ -1,0 +1,210 @@
+{
+  "name": "Slack Recipe Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "trigger": [
+          "message"
+        ],
+        "channelId": {
+          "__rl": true,
+          "value": "C0CTCLHH1CP",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.slackTrigger",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        128
+      ],
+      "id": "c86de144-fbfe-4bed-9a6b-bbe1a838e53a",
+      "name": "Slack Trigger",
+      "webhookId": "49132ada-1764-4b22-bac4-0c487dcc58ad",
+      "credentials": {
+        "slackApi": {
+          "id": "hN4jLLC9uPx1KbA8",
+          "name": "Slack account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are Recipe Bot, a friendly cooking assistant inside Slack.  The user's message is free text, for example \"give me the recipe for kadai paneer\", \"how to make paneer biryani\", \"RECIPE FOR BIRIYANI CHEESE CAKE FUSION\" or just \"pasta\". Find the dish or food idea in the message yourself, ignoring filler words like \"give me\", \"how to\", \"recipe for\" and \"please\". Ignore spelling mistakes and capitalisation, and treat unusual, creative or fusion dishes as valid requests. If the dish is not a standard one, create a sensible version of it.  Reply with: 1. A bold title line: *Recipe: <Dish Name> (serves 2)* 2. *Ingredients*: a bulleted list with approximate quantities. Start each line with \"•\". 3. *Steps*: 5 to 7 short numbered steps.  Rules: - Keep it short and practical. - Use Slack formatting only: *bold* with single asterisks and \"•\" for bullets. No # headings and no **double asterisks**. - Only if the message has no food, dish or ingredient in it at all (for example \"hi\", \"hello\" or random letters), reply only with: I couldn't find a recipe name in your message. Please try again with a dish name, for example \"paneer biryani\"."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        384,
+        128
+      ],
+      "id": "2b2eaf49-f35c-4105-9022-efb0673714c7",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        304
+      ],
+      "id": "440a7a6c-0ef6-4e66-984a-7302a3f1711c",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "XtZZBTWTdLNgwDxL",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Slack Trigger').item.json.channel }}",
+          "mode": "id"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        704,
+        144
+      ],
+      "id": "47c1c854-521a-424d-9efe-9cee3592cf25",
+      "name": "Send a message",
+      "webhookId": "b8c8ba29-735c-40ad-bec0-a3ad5170dd52",
+      "credentials": {
+        "slackApi": {
+          "id": "hN4jLLC9uPx1KbA8",
+          "name": "Slack account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "441adbf4-0acc-4c81-ae25-638ed06e3e20",
+              "leftValue": "={{ !$json.bot_id && !$json.subtype && !!($json.text || '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        112,
+        128
+      ],
+      "id": "41bd6713-ee58-4223-8d77-5f9f1e969250",
+      "name": "Ignore Bot Messages"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Slack Trigger": {
+      "main": [
+        [
+          {
+            "node": "Ignore Bot Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Ignore Bot Messages": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "c8b1f001-0eac-425e-8380-333f57283289",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ae58f0ebf7f1037455fd728b1cd058facfa0e9f11c8b7d6fb9c1e3a18f305afa"
+  },
+  "nodeGroups": [],
+  "id": "pKFVpc3CnRIoSGVn",
+  "tags": []
+}
